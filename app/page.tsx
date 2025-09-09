@@ -1,101 +1,193 @@
-import Image from "next/image";
+"use client"
 
-export default function Home() {
-  return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="https://nextjs.org/icons/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-semibold">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
+import { useState, useEffect } from "react"
+import { Plus, Briefcase } from "lucide-react"
+import { JobHeader } from "@/components/job-management/job-header"
+import { JobGrid } from "@/components/job-management/job-grid"
+import { EditJobDialog } from "@/components/job-management/edit-job-dialog"
+import { ApplicantsDialog } from "@/components/job-management/applicants-dialog"
+import type { JobPost } from "@/types/job"
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="https://nextjs.org/icons/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
+
+import type { Applicant } from "@/types/job"
+//import type { Candidate as ApiCandidate } from "@/types/api"
+import { Button } from "@/components/ui/button"
+
+export default function JobManagementApp() {
+    const [jobPosts, setJobPosts] = useState<JobPost[]>([])
+    const [selectedJob, setSelectedJob] = useState<JobPost | null>(null)
+    const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
+    const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
+    const [isApplicantsDialogOpen, setIsApplicantsDialogOpen] = useState(false)
+    const [isLoadingJobs, setIsLoadingJobs] = useState(true)
+    const [applicantsByJob, setApplicantsByJob] = useState<Record<string, Applicant[]>>({})
+
+    const [formData, setFormData] = useState({
+        title: "",
+        description: "",
+        department: "",
+        status: "Active" as "Active" | "Inactive",
+    })
+
+    const handleCreateJob = async () => {
+        try {
+            const created = {
+                title: formData.title,
+                description: formData.description,
+                department: formData.department || undefined,
+                status: formData.status,
+            }
+            setJobPosts([...jobPosts, created as JobPost])
+            setFormData({ title: "", description: "", department: "", status: "Active" })
+            setIsCreateDialogOpen(false)
+        } catch (err) {
+            console.error(err)
+        }
+    }
+
+    useEffect(() => {
+        let mounted = true
+        const load = async () => {
+            try {
+                const jobs: [] = [];
+                if (mounted) setJobPosts(jobs)
+            } catch (err) {
+                console.error(err)
+            } finally {
+                if (mounted) setIsLoadingJobs(false)
+            }
+        }
+        load()
+        return () => {
+            mounted = false
+        }
+    }, [])
+
+    const handleEditJob = async () => {
+        if (!selectedJob) return
+        try {
+            const updated = {
+                id: selectedJob.id,
+                title: formData.title,
+                description: formData.description,
+                department: formData.department || undefined,
+                status: formData.status,
+            }
+            setJobPosts(jobPosts.map((job) => (job.id === updated.id ? updated as JobPost : job)))
+            setIsEditDialogOpen(false)
+            setSelectedJob(null)
+        } catch (err) {
+            console.error(err)
+        }
+    }
+
+    const handleDeleteJob = async (jobId: string) => {
+        try {
+            setJobPosts(jobPosts.filter((job) => job.id !== jobId))
+        } catch (err) {
+            console.error(err)
+        }
+    }
+
+    const openEditDialog = (job: JobPost) => {
+        setSelectedJob(job)
+        setFormData({
+            title: job.title,
+            description: job.description,
+            department: job.department || "",
+            status: job.status,
+        })
+        setIsEditDialogOpen(true)
+    }
+
+    const openApplicantsDialog = async (job: JobPost) => {
+        setSelectedJob(job)
+        try {
+
+            const mapped: Applicant[] = [];
+            setApplicantsByJob((prev) => ({ ...prev, [job.id]: mapped }))
+        } catch (err) {
+            console.error(err)
+            setApplicantsByJob((prev) => ({ ...prev, [job.id]: [] }))
+        } finally {
+            setIsApplicantsDialogOpen(true)
+        }
+    }
+
+    return (
+        <div className="min-h-screen bg-background">
+            <JobHeader
+                onOpenCreate={() => setIsCreateDialogOpen(true)}
+                isCreateOpen={isCreateDialogOpen}
+                setIsCreateOpen={setIsCreateDialogOpen}
+                formData={formData}
+                setFormData={setFormData}
+                onCreate={handleCreateJob}
             />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:min-w-44"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+
+            {/* Main Content */}
+            <main className="container mx-auto px-6 py-8">
+                <div className="mb-8">
+                    <h2 className="text-2xl font-bold text-foreground mb-2">Job Posts</h2>
+                    <p className="text-muted-foreground text-lg">Manage your job postings and track applications</p>
+                </div>
+
+                {isLoadingJobs ? (
+                    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                        {Array.from({ length: 6 }).map((_, i) => (
+                            <div key={i} className="rounded-xl border border-border/50 bg-card/80 p-4 animate-pulse">
+                                <div className="h-6 bg-muted rounded w-2/3 mb-4"></div>
+                                <div className="h-4 bg-muted rounded w-full mb-2"></div>
+                                <div className="h-4 bg-muted rounded w-5/6 mb-2"></div>
+                                <div className="h-4 bg-muted rounded w-4/6"></div>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <>
+                        <JobGrid
+                            jobs={jobPosts}
+                            onOpenApplicants={openApplicantsDialog}
+                            onOpenEdit={openEditDialog}
+                            onDelete={handleDeleteJob}
+                        />
+
+                        {jobPosts.length === 0 && (
+                            <div className="text-center py-16">
+                                <div className="flex items-center justify-center w-16 h-16 bg-gradient-to-br from-primary/20 to-accent/20 rounded-2xl mx-auto mb-6">
+                                    <Briefcase className="w-8 h-8 text-primary" />
+                                </div>
+                                <h3 className="text-2xl font-bold text-foreground mb-3">No job posts yet</h3>
+                                <p className="text-muted-foreground text-lg mb-6 max-w-md mx-auto">
+                                    Create your first job post to start managing your recruitment process
+                                </p>
+                                <Button
+                                    onClick={() => setIsCreateDialogOpen(true)}
+                                    className="bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 shadow-lg"
+                                >
+                                    <Plus className="w-4 h-4 mr-2" />
+                                    Create Job Post
+                                </Button>
+                            </div>
+                        )}
+                    </>
+                )}
+            </main>
+
+            <EditJobDialog
+                open={isEditDialogOpen}
+                onOpenChange={setIsEditDialogOpen}
+                formData={formData}
+                setFormData={setFormData}
+                onSave={handleEditJob}
+            />
+
+            <ApplicantsDialog
+                open={isApplicantsDialogOpen}
+                onOpenChange={setIsApplicantsDialogOpen}
+                selectedJob={selectedJob}
+                applicantsByJob={applicantsByJob}
+            />
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-6 flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
-  );
+    )
 }
